@@ -1,4 +1,4 @@
-# SPARK -- Switchback Prediction with an Automated Regression Kit
+# SPARK: Switchback Prediction with an Automated Regression Kit
 
 A physics-informed logistic regression classifier for identifying magnetic
 switchbacks in Parker Solar Probe (PSP) magnetic field and plasma
