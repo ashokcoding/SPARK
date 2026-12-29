@@ -3,4 +3,8 @@ __pycache__/
 spark_lr/cache/
 .ipynb_checkpoints/
 *.joblib
+!spark_lr/spark_model_v1.joblib
+psp_data/
+/spark_windows.csv
+/spark_events.csv
 *.parquet

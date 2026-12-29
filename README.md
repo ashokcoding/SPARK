@@ -13,6 +13,59 @@ independent [Pecora et al. (2022)](http://astroplasmas.unical.it/SBDB/)
 catalog is withheld from training entirely and used only as an out-of-sample
 evaluation benchmark (available through PSP Encounter 8).
 
+## Applying SPARK to new data
+
+The trained model used in the paper is in `spark_lr/spark_model_v1.joblib`,
+so no training or catalog is needed. Python 3.11 or newer is required.
+
+```bash
+git clone https://github.com/ashokcoding/SPARK.git
+cd SPARK
+pip install -r requirements.txt
+python apply_spark.py --date 2022-06-05
+```
+
+The last command downloads the FIELDS magnetic field and SPAN-I proton moments
+for one PSP day with `pyspedas`, then applies the model. To use your own data,
+give a CSV or tab-separated file instead:
+
+```bash
+python apply_spark.py --file my_data.csv
+```
+
+The file needs these columns:
+
+| Column | Content |
+|---|---|
+| `Datetime` | time at the cadence of the plasma instrument |
+| `B_r`, `B_t`, `B_n` | magnetic field in RTN (nT), matched to those times |
+| `V_r`, `V_t`, `V_n` | proton velocity in RTN (km/s) |
+| `ProtonDensity` | proton number density (cm^-3) |
+
+Use one continuous interval, preferably a full day, because the background
+field is a 3 h running mean.
+
+**Output.** `spark_windows.csv` gives a probability for every 20 s window
+(10 s step). `valid` is `False` where 20% or more of the `V_t` samples in a
+window repeat the previous value, which indicates gap filling.
+`spark_events.csv` merges consecutive flagged windows into events.
+
+**Threshold.** The threshold tuned on the training data (0.785) does not
+transfer to other encounters, so choose one for your interval with `--tau`,
+for example by comparing with a catalog or by inspecting the time series.
+Without `--tau`, the script flags the 5% of windows with the highest
+probability (change with `--top`). That fraction is a convenience setting, not
+a calibrated detection rate.
+
+**Saturation.** On some late encounters most windows have probabilities close to
+1. On 2023-06-21 (Encounter 16), 89% of valid windows are at or above 0.99. A
+threshold then separates events poorly, and the script prints a warning when
+more than a quarter of the windows reach 0.99.
+
+**Scope.** The model was trained on PSP SPC data from Encounters 1, 2, 4, and
+5. The paper describes its limitations on SPAN-I data and in later encounters.
+It has not been tested on other spacecraft.
+
 ## What's in this repo
 
 This is the **pipeline code and the analysis scripts** -- not a turnkey
@@ -21,8 +74,6 @@ reproducible bundle. Not included, either for size or licensing reasons:
   [CDAWeb](https://cdaweb.gsfc.nasa.gov/))
 - The Huang et al. and Pecora et al. catalog files themselves (see links
   above)
-- The frozen trained model artifact (`spark_model_v1.joblib`) -- retrain
-  using `spark_lr.model.train_once` on your own pooled feature table
 - Any pre-merged MAG+SPC data bundles or the Pecora `SignalROI` catalog
   files used during development -- point the loading/plotting scripts at
   your own copies of the raw CDAWeb and catalog data instead. Scripts look
@@ -33,6 +84,7 @@ reproducible bundle. Not included, either for size or licensing reasons:
 
 | Module | Role |
 |---|---|
+| `../apply_spark.py` | Command-line script that applies the trained model to a PSP day or to your own table |
 | `catalogs.py` | Parses the Huang et al. (training labels) and Pecora et al. (evaluation only) catalogs into a common interval representation; labels arbitrary time windows by catalog overlap |
 | `data_quality.py` | Detects forward-filled (instrument-artifact) stretches in SPC velocity data and flags windows to exclude |
 | `features.py` | Windowing (20 s window / 10 s hop by default) and the 9 physics-based features (rotation fraction, velocity--magnetic-field correlation `corr_vb`, Alfven speed, etc.), including a rolling-background-field fix for the rotation metric |
